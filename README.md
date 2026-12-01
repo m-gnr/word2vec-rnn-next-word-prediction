@@ -1,163 +1,184 @@
-# Next Word Prediction with Word2Vec and RNN (Smart Keyboard)
+# Word2Vec ve RNN ile Sonraki Kelime Tahmini (Akıllı Klavye)
 
-A next-word prediction system that suggests the 3 most likely next words while the user types, similar to a smartphone keyboard's suggestion bar.
+Kullanıcı yazarken bir sonraki kelime için en olası 3 öneriyi gösteren, akıllı telefon klavyesinin öneri çubuğuna benzeyen bir sonraki kelime tahmin sistemi.
 
-## Summary
+## Özet
 
-This project builds a language model that predicts the next word of an English sentence, using two core NLP techniques: **Word2Vec** for representing words as vectors and a **Recurrent Neural Network (LSTM)** for learning word sequences.
+Bu proje, İngilizce bir cümlenin sonraki kelimesini tahmin eden bir dil modeli geliştirir. İki temel NLP tekniği kullanılır: kelimeleri vektör olarak temsil etmek için **Word2Vec**, kelime dizilerini öğrenmek için ise **Tekrarlayan Sinir Ağı (LSTM)**.
 
-The model is trained from scratch on the WikiText-2 dataset. After preprocessing, each word in a 15,000-word vocabulary is converted into a 100-dimensional vector with a Skip-gram Word2Vec model, so that words used in similar contexts get similar vectors. These vectors initialize the embedding layer of a 2-layer LSTM, which reads the previous 5 words and outputs a probability for every word in the vocabulary. The 3 most probable words are shown as suggestions.
+Model, WikiText-2 veri seti üzerinde sıfırdan eğitilir. Ön işlemeden sonra 15.000 kelimelik sözlükteki her kelime, Skip-gram Word2Vec modeliyle 100 boyutlu bir vektöre dönüştürülür. Böylece benzer bağlamlarda kullanılan kelimeler birbirine benzer vektörler alır. Bu vektörler 2 katmanlı bir LSTM'in embedding katmanını başlatmak için kullanılır. LSTM önceki 5 kelimeyi okur ve sözlükteki her kelime için bir olasılık üretir. En olası 3 kelime öneri olarak gösterilir.
 
-The model is evaluated on the unseen test set with top-1, top-3 and top-5 accuracy and perplexity, and compared with a simple frequency baseline that always suggests the most common words, and with the same LSTM trained without Word2Vec (random embeddings) to show what the pretrained vectors add. Top-3 accuracy is the main metric, because a keyboard shows 3 suggestions at once and a sentence can often be continued with several correct words.
+Model, eğitimde hiç görülmemiş test seti üzerinde top-1, top-3 ve top-5 doğruluk ile perplexity ölçülerek değerlendirilir. İki karşılaştırma yapılır: her zaman en sık kelimeleri öneren basit bir frekans modeli (baseline) ve önceden eğitilmiş vektörlerin katkısını göstermek için Word2Vec olmadan (rastgele embedding'lerle) eğitilen aynı LSTM. Ana metrik top-3 doğruluktur, çünkü klavye aynı anda 3 öneri gösterir ve bir cümle çoğu zaman birden fazla doğru kelimeyle devam edebilir.
 
-The trained model is saved together with its vocabulary and settings, so that a mini demo application can load it and give live suggestions without retraining.
+Eğitilen model sözlüğü ve ayarlarıyla birlikte kaydedilir. Böylece küçük bir demo uygulaması modeli yeniden eğitmeden yükleyip canlı öneriler verebilir.
 
-**Technologies:** Python, PyTorch, Gensim, Hugging Face Datasets, Matplotlib, Google Colab (GPU), Tkinter (demo app)
+**Teknolojiler:** Python, PyTorch, Gensim, Hugging Face Datasets, Matplotlib, Google Colab (GPU), Tkinter (demo uygulaması)
 
-## Pipeline
+## İş Akışı
 
-1. **Dataset:** WikiText-2 (~2M words from Wikipedia articles, with train / validation / test splits)
-2. **Preprocessing:** lowercasing, removing headings, converting accented letters to plain ASCII (`Senjō` → `senjo`), re-joining split contractions (`game 's` → `game's`), keeping dotted abbreviations as one word (`U.S.` → `u.s`), replacing numbers (`1985`, `19th`, `1990s`, `1,000`) with a `<num>` token, splitting paragraphs into sentences, removing punctuation, tokenization
-3. **Vocabulary:** the 15,000 most frequent words; rare words are mapped to `<unk>`. `<num>` is used as input context but is never suggested
-4. **Word2Vec:** 100-dimensional Skip-gram embeddings trained from scratch with Gensim
-5. **Model:** Embedding layer (initialized with Word2Vec) → 2-layer LSTM (256 hidden units) → Linear + Softmax
-6. **Training:** the model reads the previous 5 words and predicts the next one (cross-entropy loss, Adam optimizer, learning rate halved when validation loss stops improving; the best epoch on the validation set is kept)
-7. **Evaluation:** top-1 / top-3 / top-5 accuracy and perplexity on the test set, compared with a frequency baseline and with the same LSTM trained from randomly initialized embeddings (to measure what Word2Vec adds)
-8. **Saving:** trained weights (on CPU), vocabulary, model settings, the tokenizer pattern and special-token indices are saved to `models/model.pt` for use in the GUI
+1. **Veri seti:** WikiText-2 (Wikipedia makalelerinden ~2M kelime; train / validation / test ayrımlarıyla)
+2. **Ön işleme:** küçük harfe çevirme, başlıkları kaldırma, aksanlı harfleri düz ASCII'ye çevirme (`Senjō` → `senjo`), bölünmüş kısaltmaları birleştirme (`game 's` → `game's`), noktalı kısaltmaları tek kelime olarak tutma (`U.S.` → `u.s`), sayıları (`1985`, `19th`, `1990s`, `1,000`) `<num>` token'ı ile değiştirme, paragrafları cümlelere bölme, noktalama işaretlerini kaldırma, tokenization
+3. **Sözlük:** en sık geçen 15.000 kelime; nadir kelimeler `<unk>` ile eşlenir. `<num>` girdi bağlamı olarak kullanılır ancak hiçbir zaman önerilmez
+4. **Word2Vec:** Gensim ile sıfırdan eğitilen 100 boyutlu Skip-gram embedding'ler
+5. **Model:** Embedding katmanı (Word2Vec ile başlatılır) → 2 katmanlı LSTM (256 gizli birim) → Linear + Softmax
+6. **Eğitim:** model önceki 5 kelimeyi okuyup sonrakini tahmin eder (cross-entropy loss, Adam optimizer, validation loss iyileşmeyi bıraktığında öğrenme oranı yarıya düşürülür; validation setindeki en iyi epoch saklanır)
+7. **Değerlendirme:** test setinde top-1 / top-3 / top-5 doğruluk ve perplexity; frekans baseline'ı ve rastgele başlatılmış embedding'lerle eğitilen aynı LSTM ile karşılaştırma (Word2Vec'in katkısını ölçmek için)
+8. **Kaydetme:** eğitilmiş ağırlıklar (CPU üzerinde), sözlük, model ayarları, tokenizer kalıbı ve özel token indeksleri arayüzde kullanılmak üzere `models/model.pt` dosyasına kaydedilir
 
-## Project Structure
+## Proje Yapısı
 
 ```
-notebooks/   next_word_prediction.ipynb  (all code, with Colab outputs)
-app/         app.py                      (demo application, Tkinter)
-             predictor.py                (loads model.pt, text processing, suggestions)
-models/      model.pt                    (trained weights, vocabulary, settings; ~25 MB)
-results/     results.txt                 (test results and example predictions)
-             egitim_grafikleri.png       (training curves)
-report/      report.pdf
+word2vec-rnn-next-word-prediction/
+├── notebooks/
+│   └── next_word_prediction.ipynb   tüm kod (Colab çıktılarıyla birlikte)
+├── app/
+│   ├── app.py                       demo uygulaması (Tkinter)
+│   └── predictor.py                 model.pt'yi yükler, metni işler, öneri üretir
+├── models/
+│   └── model.pt                     eğitilmiş ağırlıklar, sözlük, ayarlar (~25 MB)
+├── results/
+│   ├── results.txt                  test sonuçları ve örnek tahminler
+│   ├── egitim_grafikleri.png        eğitim grafikleri
+│   ├── app_1.png                    demo uygulaması ekran görüntüsü
+│   └── app_2.png                    demo uygulaması ekran görüntüsü
+├── report.pdf                       proje raporu
+├── requirements.txt
+└── README.md
 ```
 
-## How to Run
+## Çalıştırma
 
-1. Open `notebooks/next_word_prediction.ipynb` in Google Colab.
-2. Runtime → Change runtime type → **T4 GPU**.
-3. Run all cells from top to bottom.
+1. `notebooks/next_word_prediction.ipynb` dosyasını Google Colab'da açın.
+2. Runtime → Change runtime type → **T4 GPU** seçin.
+3. Tüm hücreleri baştan sona çalıştırın.
 
-The last cell saves the trained model to `model.pt`. Download it and place it in `models/`.
+Son hücre eğitilen modeli `model.pt` olarak kaydeder. Dosyayı indirip `models/` klasörüne koyun.
 
-## Demo App
+## Demo Uygulaması
 
-A small desktop app that shows next-word suggestions while you type, like a phone keyboard's suggestion bar. It uses the trained `models/model.pt` on the CPU and needs only Python, PyTorch and Tkinter (included with Python).
+Yazarken sonraki kelime önerilerini gösteren, telefon klavyesinin öneri çubuğuna benzer küçük bir masaüstü uygulaması. Eğitilmiş `models/model.pt` dosyasını CPU üzerinde kullanır ve yalnızca Python, PyTorch ve Tkinter (Python ile birlikte gelir) gerektirir.
 
 ```bash
 pip install torch
 python3 app/app.py
 ```
 
-- **Suggestions:** the top 3 (or 5) words appear under the text box and update on every key press. Click one to add it to the text.
-- **Word completion:** while you are in the middle of a word (e.g. `in the fi`), the same model's predictions are filtered to words that start with those letters (*first*, *final*, *fifth*).
-- **3 / 5:** chooses how many suggestions are shown.
-- **Debug:** shows each suggestion's probability under the word and opens a panel that shows what happens behind the scenes for the current text: the tokens, the mode (next word or completion), the 5-token context window with vocabulary ids (`<pad>` for empty positions, unknown words marked as `<unk>`), the top 8 candidates with their probabilities (and their share among words with the typed prefix), the total probability of the shown suggestions and the inference time.
+- **Öneriler:** en olası 3 (veya 5) kelime metin kutusunun altında görünür ve her tuş vuruşunda güncellenir. Birine tıklayınca metne eklenir.
+- **Kelime tamamlama:** bir kelimenin ortasındayken (ör. `in the fi`), aynı modelin tahminleri o harflerle başlayan kelimelere göre filtrelenir (*first*, *final*, *fifth*).
+- **3 / 5:** kaç öneri gösterileceğini seçer.
+- **Debug:** her önerinin olasılığını kelimenin altında gösterir ve mevcut metin için arka planda neler olduğunu gösteren bir panel açar: token'lar, mod (sonraki kelime veya tamamlama), sözlük id'leriyle birlikte 5 token'lık bağlam penceresi (boş pozisyonlar için `<pad>`, bilinmeyen kelimeler `<unk>` olarak işaretlenir), olasılıklarıyla birlikte en iyi 8 aday (ve yazılan önekle başlayan kelimeler arasındaki payları), gösterilen önerilerin toplam olasılığı ve çıkarım (inference) süresi.
 
-The app processes text exactly like the notebook (`<num>` for numbers, ASCII letters, contractions) and uses only the current sentence as context, because the model was trained on single sentences. `<pad>`, `<unk>` and `<num>` are never suggested.
+Uygulama metni notebook ile tamamen aynı şekilde işler (sayılar için `<num>`, ASCII harfler, kısaltmalar) ve model tek cümleler üzerinde eğitildiği için bağlam olarak yalnızca mevcut cümleyi kullanır. `<pad>`, `<unk>` ve `<num>` hiçbir zaman önerilmez.
 
-All numbers below come from the second Colab run, with preprocessing v2 (numbers replaced by `<num>`, accented letters converted to ASCII, dotted abbreviations kept as one word). The first run (v1) is summarised under *Preprocessing v1 vs v2*.
+### Örnek Ekran Görüntüleri
 
-## Data
+**Örnek 1:** *the city is located on the east* → **side** (%37,6), branch, coast, end, wall
 
-| Split | Sentences | Words | Training examples | Skipped (`<unk>` / `<num>` target) |
+![Demo uygulaması - örnek 1](results/app_1.png)
+
+**Örnek 2:** *the album was released in the united states on september and received positive* → **reviews** (%90,3), reception, responses, feedback, response
+
+![Demo uygulaması - örnek 2](results/app_2.png)
+
+Her iki örnekte de 5 öneri modu ve Debug paneli açıktır. Panelde token'lar, son 5 token'lık bağlam penceresi, modelin en olası 8 adayı ve yaklaşık 3–4 ms'lik CPU çıkarım süresi görülmektedir.
+
+Aşağıdaki tüm sayılar, ön işleme v2 ile yapılan ikinci Colab çalıştırmasından gelmektedir (sayılar `<num>` ile değiştirildi, aksanlı harfler ASCII'ye çevrildi, noktalı kısaltmalar tek kelime olarak tutuldu). İlk çalıştırma (v1) *Ön İşleme v1 ve v2* bölümünde özetlenmiştir.
+
+## Veri
+
+| Ayrım | Cümle | Kelime | Eğitim örneği | Atlanan (`<unk>` / `<num>` hedef) |
 |---|---|---|---|---|
-| Train | 76,071 | 1,708,847 | 1,478,719 | 154,057 (9.4%) |
-| Validation | 7,990 | 179,236 | 150,956 | 20,290 (11.8%) |
-| Test | 9,288 | 201,638 | 167,532 | 24,818 (12.9%) |
+| Train | 76.071 | 1.708.847 | 1.478.719 | 154.057 (%9,4) |
+| Validation | 7.990 | 179.236 | 150.956 | 20.290 (%11,8) |
+| Test | 9.288 | 201.638 | 167.532 | 24.818 (%12,9) |
 
-The 15,000-word vocabulary covers 93.8% of the training text, and `<num>` appears 53,014 times. 14,998 of the 15,000 words received a Word2Vec vector. Nearest neighbours show that the vectors learned meaningful relations, e.g. *king → emperor, ruler, henry, edward* and *war → outbreak, ii, civil, soviet*.
+15.000 kelimelik sözlük eğitim metninin %93,8'ini kapsar ve `<num>` 53.014 kez geçer. 15.000 kelimenin 14.998'i bir Word2Vec vektörü aldı. En yakın komşular, vektörlerin anlamlı ilişkiler öğrendiğini gösteriyor; ör. *king → emperor, ruler, henry, edward* ve *war → outbreak, ii, civil, soviet*.
 
-## Training
+## Eğitim
 
-Trained on a Colab T4 GPU: 6 epochs, about 46 seconds per epoch, 6.2M parameters.
+Colab T4 GPU üzerinde eğitildi: 6 epoch, epoch başına yaklaşık 46 saniye, 6,2M parametre.
 
-![Training curves](results/egitim_grafikleri.png)
+![Eğitim grafikleri](results/egitim_grafikleri.png)
 
 | Epoch | Train loss | Val loss | Val perplexity | Val top-1 | Val top-3 |
 |---|---|---|---|---|---|
-| 1 | 6.447 | 5.813 | 335 | 18.0% | 27.6% |
-| 2 | 5.734 | 5.572 | 263 | 19.5% | 29.7% |
-| 3 | 5.458 | 5.483 | 241 | 20.1% | 30.5% |
-| 4 | 5.289 | 5.440 | 230 | 20.5% | 31.0% |
-| 5 | 5.168 | 5.427 | 228 | 20.6% | 31.2% |
-| 6 | 5.074 | 5.419 | 226 | 20.7% | 31.4% |
+| 1 | 6.447 | 5.813 | 335 | %18,0 | %27,6 |
+| 2 | 5.734 | 5.572 | 263 | %19,5 | %29,7 |
+| 3 | 5.458 | 5.483 | 241 | %20,1 | %30,5 |
+| 4 | 5.289 | 5.440 | 230 | %20,5 | %31,0 |
+| 5 | 5.168 | 5.427 | 228 | %20,6 | %31,2 |
+| 6 | 5.074 | 5.419 | 226 | %20,7 | %31,4 |
 
-*(Word2Vec + LSTM. The learning rate stayed at 2e-3 because validation loss improved every epoch; the epoch-6 weights were saved.)*
+*(Word2Vec + LSTM. Validation loss her epoch'ta iyileştiği için öğrenme oranı 2e-3'te kaldı; 6. epoch'un ağırlıkları kaydedildi.)*
 
-## Results
+## Sonuçlar
 
-Test set (167,532 examples, never seen during training):
+Test seti (167.532 örnek, eğitim sırasında hiç görülmedi):
 
-| Method | Top-1 | Top-3 | Top-5 | Perplexity |
+| Yöntem | Top-1 | Top-3 | Top-5 | Perplexity |
 |---|---|---|---|---|
-| Frequency baseline | 8.5% | 15.9% | 21.5% | 1066 |
-| Random embeddings + LSTM | 20.8% | 31.7% | 36.8% | 227 |
-| **Word2Vec + LSTM** | **21.1%** | **32.2%** | **37.4%** | **216** |
+| Frekans baseline | %8,5 | %15,9 | %21,5 | 1066 |
+| Rastgele embedding + LSTM | %20,8 | %31,7 | %36,8 | 227 |
+| **Word2Vec + LSTM** | **%21,1** | **%32,2** | **%37,4** | **216** |
 
-Test examples whose target is `<unk>` or `<num>` (12.9% of the test set) are excluded. Because punctuation is removed, the vocabulary is 15,000 words and the context is 5 words, perplexity is not directly comparable with published WikiText-2 results.
+Hedefi `<unk>` veya `<num>` olan test örnekleri (test setinin %12,9'u) hariç tutulmuştur. Noktalama kaldırıldığı, sözlük 15.000 kelime ve bağlam 5 kelime olduğu için perplexity, yayımlanmış WikiText-2 sonuçlarıyla doğrudan karşılaştırılabilir değildir.
 
-## Example Predictions
+## Örnek Tahminler
 
-| Input | Suggestions (probability) |
+| Girdi | Öneriler (olasılık) |
 |---|---|
-| the united states of | the (38.4%), ireland (3.0%), australia (1.9%) |
-| he was born in | the (19.3%), a (3.3%), london (1.9%) |
-| the game was released | in (26.3%), on (25.6%), as (11.9%) |
-| she is one of the | most (12.8%), best (7.8%), few (4.0%) |
-| in the first half of the | season (19.3%), year (7.5%), war (5.1%) |
-| the city is located in the | town (5.7%), city (4.3%), village (3.2%) |
-| the band released their first | album (8.4%), week (5.1%), single (4.6%) |
-| the war ended in | the (26.0%), october (3.9%), a (3.4%) |
-| he scored goals in the | first (14.3%), final (11.1%), quarter (8.0%) |
+| the united states of | the (%38,4), ireland (%3,0), australia (%1,9) |
+| he was born in | the (%19,3), a (%3,3), london (%1,9) |
+| the game was released | in (%26,3), on (%25,6), as (%11,9) |
+| she is one of the | most (%12,8), best (%7,8), few (%4,0) |
+| in the first half of the | season (%19,3), year (%7,5), war (%5,1) |
+| the city is located in the | town (%5,7), city (%4,3), village (%3,2) |
+| the band released their first | album (%8,4), week (%5,1), single (%4,6) |
+| the war ended in | the (%26,0), october (%3,9), a (%3,4) |
+| he scored goals in the | first (%14,3), final (%11,1), quarter (%8,0) |
 
-Sentence completion, always choosing the most likely word (greedy):
+Her adımda en olası kelimeyi seçerek (greedy) cümle tamamlama:
 
 - *the history of the* → book of the book of the book of
 - *after the war the* → british government had been destroyed by the british
 - *the album was* → released on september on september and the storm
 
-## Preprocessing v1 vs v2
+## Ön İşleme v1 ve v2
 
-| | v1 (numbers deleted) | v2 (`<num>` token) |
+| | v1 (sayılar silindi) | v2 (`<num>` token'ı) |
 |---|---|---|
-| Word2Vec + LSTM, test top-1 / top-3 / top-5 | 20.7% / 31.8% / 36.9% | 21.1% / 32.2% / 37.4% |
+| Word2Vec + LSTM, test top-1 / top-3 / top-5 | %20,7 / %31,8 / %36,9 | %21,1 / %32,2 / %37,4 |
 | Word2Vec + LSTM, test perplexity | 226 | 216 |
-| Random embeddings + LSTM, test top-3 / perplexity | 31.5% / 233 | 31.7% / 227 |
-| Best validation loss | 5.453 | 5.419 |
-| Count of leftover pieces `s` / `th` / `st` / `u` in training text | 2,487 / – / – / – (`th` was in the vocabulary and suggested) | 606 / 2 / 443 / 246 |
+| Rastgele embedding + LSTM, test top-3 / perplexity | %31,5 / 233 | %31,7 / 227 |
+| En iyi validation loss | 5.453 | 5.419 |
+| Eğitim metninde kalan `s` / `th` / `st` / `u` parçalarının sayısı | 2.487 / – / – / – (`th` sözlükteydi ve öneriliyordu) | 606 / 2 / 443 / 246 |
 | *first half of the* | season, **th**, year | season, year, war |
 
-v2 is better on every metric. The two runs are not measured on exactly the same test examples (v2 also skips `<num>` targets), so the small differences in accuracy should be read as "at least as good", while the cleaner vocabulary and suggestions are a clear improvement.
+v2 tüm metriklerde daha iyidir. İki çalıştırma tam olarak aynı test örnekleri üzerinde ölçülmediği için (v2 ayrıca `<num>` hedeflerini de atlar), doğruluktaki küçük farklar "en az onun kadar iyi" şeklinde okunmalıdır; daha temiz sözlük ve öneriler ise açık bir iyileşmedir.
 
-## Evaluation
+## Değerlendirme
 
-**The model clearly learned the language.** Top-3 accuracy is about twice the frequency baseline (32.2% vs 15.9%) and perplexity drops from 1066 to 216. Roughly one in three times the correct next word is among the 3 suggestions, and one in five times it is the first suggestion. Predictions fit the context: *released → in / on*, *one of the → most / best / few*, *scored goals in the → first / final / quarter*, *band released their first → album / single*.
+**Model dili açıkça öğrendi.** Top-3 doğruluk frekans baseline'ının yaklaşık iki katıdır (%32,2'ye karşı %15,9) ve perplexity 1066'dan 216'ya düşer. Kabaca her üç denemenin birinde doğru sonraki kelime 3 öneri arasında, her beş denemenin birinde ise ilk öneridir. Tahminler bağlama uygundur: *released → in / on*, *one of the → most / best / few*, *scored goals in the → first / final / quarter*, *band released their first → album / single*.
 
-**Word2Vec helps, but only a little.** The Word2Vec model is better than random embeddings on every metric: +0.5 points top-3 and perplexity 216 vs 227 (−5%). The gap is largest early in training (val top-3 after epoch 1: 27.6% vs 26.8%) and stays in favour of Word2Vec in every epoch, so pretrained vectors mainly speed up learning and give a small lasting gain. With ~1.5M training examples the embedding layer can learn good vectors on its own, which limits what Word2Vec can add. Both models were trained once with the same seed, so the size of the gap should be confirmed with several seeds.
+**Word2Vec katkı sağlıyor, ama az.** Word2Vec modeli tüm metriklerde rastgele embedding'lerden daha iyidir: top-3'te +0,5 puan ve perplexity 216'ya karşı 227 (−%5). Fark eğitimin başında en büyüktür (1. epoch sonrası val top-3: %27,6'ya karşı %26,8) ve her epoch'ta Word2Vec lehine kalır; yani önceden eğitilmiş vektörler esas olarak öğrenmeyi hızlandırır ve küçük ama kalıcı bir kazanç sağlar. ~1,5M eğitim örneğiyle embedding katmanı iyi vektörleri kendi başına da öğrenebilir; bu da Word2Vec'in katkısını sınırlar. Her iki model de aynı seed ile bir kez eğitildi, bu yüzden farkın büyüklüğü birkaç farklı seed ile doğrulanmalıdır.
 
-**Training is close to its limit.** Validation loss improves very little in the last epochs (5.427 → 5.419), while training loss keeps falling (5.074). The model is starting to overfit, so more epochs with the same settings would bring little gain. The main limits are the 5-word context and the model size.
+**Eğitim sınırına yakın.** Son epoch'larda validation loss çok az iyileşirken (5.427 → 5.419) training loss düşmeye devam ediyor (5.074). Model overfit olmaya başlıyor, dolayısıyla aynı ayarlarla daha fazla epoch az kazanç getirir. Asıl sınırlar 5 kelimelik bağlam ve model boyutudur.
 
-**Remaining weaknesses:**
-- **Frequent function words dominate:** *the united states of → the* (38%), *he was born in → the*, *the war ended in → the*. They are often correct in Wikipedia text (e.g. "born in the town of"), but they are not very useful keyboard suggestions, and the expected word (*america*, a year → `<num>`) is either rare or never suggested.
-- **Some leftover pieces remain:** `st` (mostly *St.* as in *St. Louis*), `s`, `t`, `u`. They are much rarer than in v1 and were not seen in the example suggestions.
-- **Some odd suggestions:** *their first → week* (from phrases like "their first week of sales").
-- **Greedy generation repeats itself** (*book of the book of the …*), a known weakness of always picking the most likely word; sampling or beam search would reduce this.
+**Kalan zayıflıklar:**
+- **Sık geçen fonksiyon kelimeleri baskın:** *the united states of → the* (%38), *he was born in → the*, *the war ended in → the*. Wikipedia metninde çoğu zaman doğrudurlar (ör. "born in the town of"), ancak klavye önerisi olarak pek kullanışlı değiller; beklenen kelime (*america*, bir yıl → `<num>`) ya nadirdir ya da hiç önerilmez.
+- **Bazı artık parçalar kalıyor:** `st` (çoğunlukla *St. Louis*'teki gibi *St.*), `s`, `t`, `u`. v1'e göre çok daha nadirler ve örnek önerilerde görülmediler.
+- **Bazı tuhaf öneriler:** *their first → week* ("their first week of sales" gibi ifadelerden).
+- **Greedy üretim kendini tekrar ediyor** (*book of the book of the …*); her zaman en olası kelimeyi seçmenin bilinen bir zayıflığı. Sampling veya beam search bunu azaltır.
 
-**Possible improvements:** use a longer context (e.g. 10–20 words); train a larger model or on more data (e.g. WikiText-103); lower the weight of very frequent words when ranking suggestions; run several seeds for the Word2Vec vs. random comparison.
+**Olası iyileştirmeler:** daha uzun bağlam kullanmak (ör. 10–20 kelime); daha büyük bir modeli veya daha fazla veriyle eğitmek (ör. WikiText-103); önerileri sıralarken çok sık geçen kelimelerin ağırlığını düşürmek; Word2Vec ve rastgele embedding karşılaştırmasını birkaç seed ile tekrarlamak.
 
-## Roadmap
+## Yol Haritası
 
-- [x] Project structure
-- [x] Notebook: preprocessing, Word2Vec, LSTM, training, evaluation, model saving
-- [x] Train the model in Colab and download `model.pt` to `models/`
-- [x] Fill in the results and example predictions above
-- [x] Improve preprocessing (v2): `<num>` token, ASCII letters, dotted abbreviations
-- [x] Re-train with preprocessing v2 and update the results
-- [x] Mini demo app (`app/`): loads `models/model.pt`, shows the top 3 / 5 next-word suggestions while typing, word completion, probability toggle, debug panel
-- [ ] Report (`report/report.pdf`)
+- [x] Proje yapısı
+- [x] Notebook: ön işleme, Word2Vec, LSTM, eğitim, değerlendirme, model kaydetme
+- [x] Modeli Colab'da eğitmek ve `model.pt` dosyasını `models/` klasörüne indirmek
+- [x] Sonuçları ve örnek tahminleri doldurmak
+- [x] Ön işlemeyi iyileştirmek (v2): `<num>` token'ı, ASCII harfler, noktalı kısaltmalar
+- [x] Ön işleme v2 ile yeniden eğitmek ve sonuçları güncellemek
+- [x] Mini demo uygulaması (`app/`): `models/model.pt`'yi yükler, yazarken en iyi 3 / 5 sonraki kelime önerisini gösterir, kelime tamamlama, olasılık gösterimi, debug paneli
+- [x] Rapor (`report.pdf`)

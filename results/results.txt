@@ -1,0 +1,18 @@
+Model: Word2Vec + LSTM | vocab 15000 | emb 100 | hidden 256 | layers 2 | seq_len 5 | epochs 6
+
+Yöntem                         Top-1   Top-3   Top-5  Perplexity
+Frekans baseline                8.5%   15.9%   21.5%        1066
+Rastgele emb. + LSTM           20.8%   31.7%   36.8%         227
+Word2Vec + LSTM                21.1%   32.2%   37.4%         216
+Test examples with <unk>/<num> target excluded: 24818 (12.9%)
+
+Example predictions:
+the united states of             -> [('the', 38.4), ('ireland', 3.0), ('australia', 1.9)]
+he was born in                   -> [('the', 19.3), ('a', 3.3), ('london', 1.9)]
+the game was released            -> [('in', 26.3), ('on', 25.6), ('as', 11.9)]
+she is one of the                -> [('most', 12.8), ('best', 7.8), ('few', 4.0)]
+in the first half of the         -> [('season', 19.3), ('year', 7.5), ('war', 5.1)]
+the city is located in the       -> [('town', 5.7), ('city', 4.3), ('village', 3.2)]
+the band released their first    -> [('album', 8.4), ('week', 5.1), ('single', 4.6)]
+the war ended in                 -> [('the', 26.0), ('october', 3.9), ('a', 3.4)]
+he scored goals in the           -> [('first', 14.3), ('final', 11.1), ('quarter', 8.0)]
